@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>WHALEISH PAPER</title>
+    <meta name="description" content="Solana paper trading terminal with live charts, pulse feed, and virtual SOL." />
+    <meta name="application-name" content="WHALEISH PAPER" />
+    <meta name="apple-mobile-web-app-title" content="WHALEISH PAPER" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="color-scheme" content="dark" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WHALEISH PAPER" />
+    <meta property="og:title" content="WHALEISH PAPER" />
+    <meta property="og:description" content="Solana paper trading terminal with live charts, pulse feed, and virtual SOL." />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:alt" content="WHALEISH PAPER coin logo" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="WHALEISH PAPER" />
+    <meta name="twitter:description" content="Solana paper trading terminal with live charts, pulse feed, and virtual SOL." />
+    <meta name="twitter:image" content="/og-image.jpg" />
+    <meta name="twitter:image:alt" content="WHALEISH PAPER coin logo" />
+
+    <link rel="icon" type="image/jpeg" href="/whaleish-logo.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/instapaper.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <style>
+      html,body{margin:0;background:#0b0d12;color-scheme:dark}
+      #boot{
+        position:fixed;inset:0;z-index:10000;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+        background:#0b0d12;color:#eceef2;
+        font-family:Segoe UI,ui-sans-serif,system-ui,sans-serif;
+      }
+      #boot.boot-out{opacity:0;transition:opacity .28s ease}
+      #boot img,#boot svg{
+        width:96px;height:96px;border-radius:50%;
+        box-shadow:0 0 0 3px #c9a227,0 0 0 5px #0b0d12,0 0 0 7px rgba(201,162,39,.4);
+      }
+      #boot b{font-size:20px;font-weight:700;letter-spacing:.06em}
+      #boot small{color:#8b909a;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+      .boot-bar{width:128px;height:2px;background:#242830;overflow:hidden;border-radius:2px}
+      .boot-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a227,#5eb8ff);animation:boot 2.4s ease-out forwards}
+      @keyframes boot{to{width:100%}}
+      #boot.boot-waiting{display:none}
+    </style>
+  </head>
+  <body>
+    <div id="boot" aria-hidden="true">
+      <img src="/whaleish-logo.jpg" width="96" height="96" alt="" />
+      <b>WHALEISH PAPER</b>
+      <small>Loading desk</small>
+      <div class="boot-bar"><i></i></div>
+    </div>
+    <div id="root"></div>
+    <script>
+      (function(){
+        var bootKey='ip-boot-seen'
+        var matrixPassed=false
+        var bootSession=false
+        try{matrixPassed=sessionStorage.getItem('ip-matrix-passed')==='1'}catch(e){}
+        try{bootSession=sessionStorage.getItem('ip-boot-session')==='1'}catch(e){}
+        window.__ipAppReady=false
+        window.__ipPillPending=!matrixPassed
+        window.__ipBootHold=true
+        window.__ipDismissBoot=function(){
+          var boot=document.getElementById('boot')
+          if(!boot||window.__ipBootHold||!window.__ipAppReady)return
+          boot.classList.add('boot-out')
+          setTimeout(function(){boot.remove()},300)
+        }
+        window.__ipStartBoot=function(tone,done){
+          if(typeof tone==='function'){done=tone;tone='app'}
+          var boot=document.getElementById('boot')
+          if(boot){
+            boot.classList.remove('boot-waiting')
+            boot.classList.remove('boot-out')
+            boot.style.display='flex'
+            var bar=boot.querySelector('.boot-bar i')
+            if(bar){
+              bar.style.background=tone==='community'
+                ?'linear-gradient(90deg,#1a4d8a,#5eb8ff)'
+                :'linear-gradient(90deg,#c9a227,#ff5555)'
+              bar.style.animation='none'
+              void bar.offsetWidth
+              bar.style.width='0'
+              bar.style.animation='boot 2.4s ease-out forwards'
+            }
+            var sub=boot.querySelector('small')
+            if(sub)sub.textContent=tone==='community'
+              ?'Opening community'
+              :'Loading desk'
+          }
+          window.__ipBootHold=true
+          setTimeout(function(){
+            try{localStorage.setItem(bootKey,'1')}catch(e){}
+            try{sessionStorage.setItem('ip-boot-session','1')}catch(e){}
+            window.__ipBootHold=false
+            if(typeof done==='function')done()
+          },2400)
+        }
+        var boot=document.getElementById('boot')
+        if(window.__ipPillPending){
+          if(boot)boot.classList.add('boot-waiting')
+        }else if(bootSession){
+          window.__ipBootHold=false
+          if(boot)boot.classList.add('boot-waiting')
+        }
+      })()
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
