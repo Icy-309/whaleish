@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig(({mode})=>{
  const env=loadEnv(mode,process.cwd(),'')
- const siteUrl=(env.VITE_SITE_URL||'').replace(/\/$/,'')
+ const siteUrl=(env.VITE_SITE_URL||'https://whaleish.fun').replace(/\/$/,'')
 
  return {
  plugins:[
@@ -11,11 +11,15 @@ export default defineConfig(({mode})=>{
   {
    name:'absolute-og-image',
    transformIndexHtml(html){
-    if(!siteUrl)return html
-    return html.replaceAll(
-     'content="/og-image.jpg"',
-     `content="${siteUrl}/og-image.jpg"`
-    )
+    return html
+     .replaceAll(
+      'content="/og-image.jpg"',
+      `content="${siteUrl}/og-image.jpg"`
+     )
+     .replace(
+      '<meta property="og:type" content="website" />',
+      `<meta property="og:url" content="${siteUrl}/" />\n    <meta property="og:type" content="website" />`
+     )
    }
   }
  ],
