@@ -1,6 +1,8 @@
 import {useState} from 'react'
 import type {useRealPaper} from './RealPractice'
 import type {MarketRow} from './MarketBoard'
+import type {PerpsApi} from './usePerps'
+import {formatPx,formatSol,unrealized} from './perpsEngine'
 
 type Paper=ReturnType<typeof useRealPaper>
 
@@ -8,12 +10,14 @@ const sol=(n:number|null)=>
  n===null?'—':n.toFixed(5)+' SOL'
 
 export default function RealPortfolio({
- paper,market,known,onOpen,onBack
+ paper,perps,market,known,onOpen,onOpenPerp,onBack
 }:{
  paper:Paper
+ perps:PerpsApi
  market:MarketRow[]
  known:Record<string,MarketRow>
  onOpen:(row:MarketRow)=>void
+ onOpenPerp:(row:MarketRow)=>void
  onBack:()=>void
 }){
  const [history,setHistory]=useState(false)
@@ -78,16 +82,36 @@ export default function RealPortfolio({
   ['Pool fees',fees]
  ] as const
 
- return <section className="panel">
+ return <section className="panel portfolio-page">
   <div className="portfolio-head">
    <div>
-    <h2>Paper portfolio</h2>
-    <small>Solana · Virtual funds · Saved in browser</small>
+    <h2>Portfolio</h2>
+    <small>
+     Degen + Perps · Header SOL = memecoins, PERP = leverage · Virtual funds
+    </small>
    </div>
-
   </div>
 
-  <div className="metrics">
+  <div className="portfolio-block portfolio-block--spot">
+   <div className="portfolio-block-head">
+    <div>
+     <h3 className="degen-title">Degen</h3>
+     <small>Memecoin portfolio · buy &amp; sell on charts · you hold the bag</small>
+    </div>
+    <button
+     type="button"
+     className="secondary reset start-over-btn"
+     onClick={()=>{
+      if(!window.confirm(
+       'Start over with 100 SOL? Degen positions and trade history will be cleared.'
+      ))return
+      paper.reset()
+     }}>
+     Start over
+    </button>
+   </div>
+
+  <div className="metrics metrics--spot">
    {metrics.map(([label,value],i)=>
     <div key={label}>
      <small>{label}</small>
@@ -100,11 +124,11 @@ export default function RealPortfolio({
   </div>
 
   <p className="portfolio-note">
-   Virtual positions valued using available market quotes.
+   Degen only — not your perps margin. Valued from live quotes.
    {!complete&&' Some market quotes are unavailable.'}
   </p>
 
-  <div className="tabs">
+  <div className="tabs portfolio-tabs">
    <button className={!history?'active':''}
     onClick={()=>setHistory(false)}>
     Positions · {positions.length}
@@ -175,6 +199,103 @@ export default function RealPortfolio({
    <div className="empty">No open positions</div>}
 
   {history&&!a.trades.length&&
-   <div className="empty">No transaction history</div>}
+   <div className="empty">No degen trade history</div>}
+  </div>
+
+  <div className="portfolio-block portfolio-block--perps">
+   <div className="portfolio-block-head">
+    <div>
+     <h3>Perps</h3>
+     <small>Long &amp; short with leverage · Same coins, separate margin wallet</small>
+    </div>
+    <button
+     type="button"
+     className="secondary reset start-over-btn"
+     onClick={()=>{
+      if(!window.confirm(
+       'Start over with 100 SOL margin? Perp positions and fill history will be cleared.'
+      ))return
+      perps.reset()
+     }}>
+     Start over
+    </button>
+   </div>
+
+   <div className="metrics metrics--perps">
+    <div>
+     <small>Perps equity</small>
+     <h3>{perps.equity.toFixed(3)} SOL</h3>
+    </div>
+    <div>
+     <small>Available margin</small>
+     <h3>{perps.available.toFixed(3)} SOL</h3>
+    </div>
+    <div>
+     <small>In positions</small>
+     <h3>{perps.locked.toFixed(3)} SOL</h3>
+    </div>
+    <div>
+     <small>Session P&amp;L</small>
+     <h3 className={perps.pnl>=0?'green':'negative'}>
+      {formatSol(perps.pnl,3)}
+     </h3>
+    </div>
+   </div>
+
+   <p className="portfolio-note">
+    Open perps only — trade and manage fills on the <b>Perps</b> tab.
+   </p>
+
+   <div className="portfolio-subhead">
+    <span>Open positions · {perps.ledger.positions.length}</span>
+   </div>
+
+  {perps.ledger.positions.map(pos=>{
+   const mark=perps.markOf(pos.mint)||pos.entry
+   const pnl=unrealized(pos,mark)
+   const row=quotes.get(pos.mint)||known[pos.mint]||perps.rowOf(pos.mint)
+   return <div className="position-row" key={pos.id}>
+    <div>
+     <b>{pos.symbol}-PERP</b>
+     <small className={pos.side==='LONG'?'green':'negative'}>
+      {pos.side} {pos.leverage.toFixed(1)}x
+     </small>
+    </div>
+    <div>
+     <small>Entry</small>{formatPx(pos.entry)}
+    </div>
+    <div>
+     <small>Mark</small>{formatPx(mark)}
+    </div>
+    <div>
+     <small>uPnL</small>
+     <b className={pnl>=0?'green':'negative'}>{formatSol(pnl)}</b>
+    </div>
+    <button className="secondary"
+     onClick={()=>{
+      if(row)onOpenPerp(row)
+      else onOpenPerp({
+       mint:pos.mint,
+       name:pos.name,
+       symbol:pos.symbol,
+       image:pos.image,
+       created:0,
+       cap:null,
+       fdv:null,
+       price:null,
+       volume:null,
+       liquidity:null,
+       stage:null,
+       pending:false
+      })
+     }}>
+     Trade
+    </button>
+   </div>
+  })}
+
+  {!perps.ledger.positions.length&&
+   <div className="empty">No open perp positions</div>}
+  </div>
  </section>
 }

@@ -196,7 +196,7 @@ export function PracticeControls({p,id,name}:{
     onClick={()=>changeSide('SELL')}>SELL</button>
   </div>
 
-  <small>Paper trading · Fictional market</small>
+  <small>Trading · Fictional market</small>
 
   <div className="paper-available">
    Available: {available.toFixed(5)}

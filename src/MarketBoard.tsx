@@ -563,6 +563,7 @@ export function useMarketBoard(enabled:boolean){
   cached?'Cached':'Connecting'
  )
  const [updated,setUpdated]=useState(cached?.updated||0)
+ const refreshTrendingRef=useRef<()=>void>(()=>{})
 
  useEffect(()=>{
   if(!enabled)return
@@ -784,6 +785,11 @@ export function useMarketBoard(enabled:boolean){
     }
    }
 
+   refreshTrendingRef.current=()=>{
+    void pullTrending('5m')
+    void pullTrending('1h')
+   }
+
    void (async()=>{
     await pullTrending('5m')
     if(!active)return
@@ -865,6 +871,11 @@ export function useMarketBoard(enabled:boolean){
    document.removeEventListener('visibilitychange',onVis)
   }
  },[enabled])
+
+ const refreshTrending=useCallback(
+  ()=>refreshTrendingRef.current(),
+  []
+ )
 
  const result=useMemo(()=>{
   const metadata=new Map<string,TokenInfo>()
@@ -1194,21 +1205,27 @@ export function useMarketBoard(enabled:boolean){
   2200
  )
 
+ function fastQuoteOk(any:FastQuote|undefined){
+  if(!any||Date.now()-any.received>=20000)return false
+  const p=any.price
+  return p!==null&&p!==undefined&&Number.isFinite(p)&&p>0
+ }
+
  function enrich(r:MarketRow):MarketRow{
   const any=(r.pool?fastQuotes[r.pool+':'+r.mint]:undefined)
    ||fastQuotes[r.mint]
   const image=httpsImage(r.image)
    ||httpsImage(any?.image)
    ||httpsImage(imageMap[r.mint])
+  const liveFast=fastQuoteOk(any)?any:undefined
 
   return {
    ...r,
    image,
    pool:r.pool||any?.pool,
    socials:any?.socials||r.socials,
-   fast:any&&Date.now()-any.received<20000
-    ?any:undefined,
-   price:any?.price??r.price,
+   fast:liveFast,
+   price:liveFast?.price??r.price,
    cap:any?.cap??r.cap,
    fdv:any?.fdv??r.fdv,
    liquidity:any?.liquidity??r.liquidity,
@@ -1257,7 +1274,8 @@ export function useMarketBoard(enabled:boolean){
   trendingByDuration:enrichTrending,
   status,updated,
   requestImage,
-  markImageDecoded
+  markImageDecoded,
+  refreshTrending
  }
 }
 
@@ -1518,6 +1536,11 @@ export function MarketBoard({feed,query,discover,onOpen}:{
   return ()=>window.clearInterval(timer)
  },[])
 
+ useEffect(()=>{
+  if(!discover)return
+  feed.refreshTrending()
+ },[discover,feed.refreshTrending])
+
  const trendList=discover
   ?feed.trendingByDuration[trendTab]
   :feed.trending
@@ -1532,6 +1555,24 @@ export function MarketBoard({feed,query,discover,onOpen}:{
   (r.symbol+' '+r.name+' '+r.mint)
    .toLowerCase().includes(query.toLowerCase())
  )
+
+ useEffect(()=>{
+  if(!discover||pausedTrending!==null)return
+
+  const reloadKey='ip-trending-enter-reload'
+  if(sessionStorage.getItem(reloadKey))return
+
+  const timer=window.setTimeout(()=>{
+   if(rows.length>0)return
+   if(feed.status==='Connecting')return
+   sessionStorage.setItem(reloadKey,'1')
+   window.location.reload()
+  },700)
+
+  return ()=>window.clearTimeout(timer)
+ },[
+  discover,trendTab,rows.length,feed.status,pausedTrending
+ ])
 
  useEffect(()=>{
   if(!discover||pausedTrending!==null)return
@@ -1623,7 +1664,9 @@ export function MarketBoard({feed,query,discover,onOpen}:{
          <button
           key={tab}
           type="button"
-          className={tab===trendTab?'active':'secondary'}
+          className={
+           tab===trendTab?'trend-tab-active':'secondary'
+          }
           aria-pressed={tab===trendTab}
           onClick={()=>setTrendTab(tab)}>
           {tab}

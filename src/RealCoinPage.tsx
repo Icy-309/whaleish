@@ -3,6 +3,8 @@ import {useMarketObservation} from './useMarketObservation'
 import type {MarketRow} from './MarketBoard'
 import DexDataChart from './DexDataChart'
 import RealPractice,{useRealPaper} from './RealPractice'
+import {PerpTicket} from './PerpsDesk'
+import type {PerpsApi} from './usePerps'
 
 function displayQuote(row:MarketRow){
  const q=row.fast
@@ -25,10 +27,16 @@ function displayQuote(row:MarketRow){
  }
 }
 
-export default function RealCoinPage({row,onBack,paper}:{
+export default function RealCoinPage({
+ row,onBack,paper,perps,onTradePerps,book,onBookChange
+}:{
  row:MarketRow|null
  onBack:()=>void
  paper:ReturnType<typeof useRealPaper>
+ perps:PerpsApi
+ onTradePerps:()=>void
+ book:'spot'|'perps'
+ onBookChange:(tab:'spot'|'perps')=>void
 }){
  const observation=useMarketObservation(row?.mint||'')
  const observed=observation.quote
@@ -161,7 +169,27 @@ export default function RealCoinPage({row,onBack,paper}:{
     symbol={row.symbol}/>
   </section>
 
-  <RealPractice key={row.mint} paper={paper} symbol={row.symbol}/>
+  <div className="coin-trade-tabs">
+   <button
+    className={book==='spot'?'on':''}
+    onClick={()=>onBookChange('spot')}>
+    Degen
+   </button>
+   <button
+    className={book==='perps'?'on':''}
+    onClick={()=>onBookChange('perps')}>
+    Perps
+   </button>
+  </div>
+
+  {book==='spot'
+   ?<RealPractice key={row.mint} paper={paper} symbol={row.symbol}/>
+   :<>
+    <PerpTicket key={row.mint} row={shown} perps={perps}/>
+    <button className="secondary" onClick={onTradePerps}>
+     Open full perps desk
+    </button>
+   </>}
   </>}
  </div>
 }

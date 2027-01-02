@@ -3,7 +3,7 @@ import TokenSearch from './TokenSearch'
 import {useEffect,useMemo,useState} from 'react'
 import {
  Activity,Flame,Heart,PieChart,
- LayoutGrid
+ LayoutGrid,ChartCandlestick
 } from 'lucide-react'
 
 import {
@@ -18,6 +18,13 @@ import RealCoinPage from './RealCoinPage'
 import {useMarketObservation} from './useMarketObservation'
 import './App.css'
 import MatrixChoice from './MatrixChoice'
+import PerpsDesk from './PerpsDesk'
+import {usePerps} from './usePerps'
+import {
+ FUTURES_MARKETS,FUTURES_MINTS,futuresByMint,futuresForSearch,
+ futuresRow,futuresRows
+} from './futuresMarkets'
+import {TradeToastHost} from './TradeToast'
 import {
  matrixNeeded,readLastRoute,saveLastRoute,
  routePageKey,DEFAULT_ROUTE
@@ -27,8 +34,8 @@ import {
  listenAppRoute,setAppRoute
 } from './appRoute'
 
-const pages=['Trending','Pulse','Watchlist','Portfolio']
-const icons=[Flame,Activity,Heart,PieChart]
+const pages=['Trending','Pulse','Perps','Watchlist','Portfolio']
+const icons=[Flame,Activity,ChartCandlestick,Heart,PieChart]
 
 function read<T,>(key:string,fallback:T):T{
  try{
@@ -52,6 +59,7 @@ function Dashboard({accountId}:{
 
  const [query,setQuery]=useState('')
  const [compact,setCompact]=useState(false)
+ const [coinBook,setCoinBook]=useState<'spot'|'perps'>('spot')
 
  const [known,setKnown]=useState<Record<string,MarketRow>>(
   ()=>read(scope('ip-real-token-cache'),{})
@@ -118,6 +126,51 @@ function Dashboard({accountId}:{
 
  const paper=useRealPaper(tradeRow,accountId)
 
+ const watchPerps=[
+  ...FUTURES_MINTS,
+  mint,
+  ...held,
+  ...market.trending.slice(0,24).map(r=>r.mint)
+ ].filter(Boolean)
+
+ const perps=usePerps(accountId,watchPerps,liveRows)
+
+ const searchOpensPerps=page==='Perps'||(!!mint&&coinBook==='perps')
+
+ const searchRows=useMemo(()=>{
+  const base=[...liveRows,...Object.values(known)]
+  if(page==='Perps'||(mint&&coinBook==='perps')){
+   return [...futuresRows(),...base]
+  }
+  return base
+ },[liveRows,known,page,mint,coinBook])
+
+ const perpsSelected=useMemo(()=>{
+  if(!mint||page!=='Perps')return null
+  const fut=futuresByMint(mint)
+  const base=row||known[mint]||(fut?futuresRow(fut):null)
+  if(!base)return null
+  if(fut){
+   return {...base,symbol:fut.symbol,name:fut.name,mint:fut.mint}
+  }
+  return base
+ },[mint,page,row,known])
+
+ useEffect(()=>{
+  setCoinBook('spot')
+ },[mint])
+
+ useEffect(()=>{
+  if(page!=='Perps'||mint)return
+  const first=FUTURES_MARKETS[0]
+  const target=futuresRow(first)
+  setKnown(old=>({...old,[target.mint]:target}))
+  const next='perps/market/'+target.mint
+  setRoute(next)
+  setAppRoute(next,true)
+  saveLastRoute(next)
+ },[page,mint])
+
  useEffect(()=>{
   document.title='WHALEISH PAPER'
   ensureAppPath()
@@ -153,13 +206,33 @@ function Dashboard({accountId}:{
   setQuery('')
  }
 
+ function spotRouteBase(){
+  if(page==='Perps')return DEFAULT_ROUTE
+  return page.toLowerCase()
+ }
+
  function openCoin(r:MarketRow){
   setQuery('')
   setKnown(old=>({...old,[r.mint]:r}))
-  const next=page.toLowerCase()+'/market/'+r.mint
+  const next=spotRouteBase()+'/market/'+r.mint
   setRoute(next)
   setAppRoute(next)
   saveLastRoute(next)
+ }
+
+ function openPerp(r:MarketRow){
+  const target=futuresForSearch(r)
+  setQuery('')
+  setKnown(old=>({...old,[target.mint]:target}))
+  const next='perps/market/'+target.mint
+  setRoute(next)
+  setAppRoute(next)
+  saveLastRoute(next)
+ }
+
+ function openSearchResult(r:MarketRow){
+  if(searchOpensPerps)openPerp(r)
+  else openCoin(r)
  }
 
  function toggleWatch(r:MarketRow){
@@ -197,13 +270,17 @@ function Dashboard({accountId}:{
  <TokenSearch
   query={query}
   onChange={setQuery}
-  rows={[...liveRows,...Object.values(known)]}
-  onOpen={openCoin}
+  rows={searchRows}
+  onOpen={openSearchResult}
  />
 
    <button className="blue balance"
     onClick={()=>navigate('Portfolio')}>
     {paper.ledger.cash.toFixed(2)} SOL
+   </button>
+   <button className="secondary header-perps"
+    onClick={()=>navigate('Perps')}>
+    {perps.equity.toFixed(3)} PERP
    </button>
 </header>
 
@@ -211,7 +288,14 @@ function Dashboard({accountId}:{
 
   <main>
 
-   {mint?<div className="real-coin-shell">
+   {page==='Perps'?<PerpsDesk
+     perps={perps}
+     memes={liveRows}
+     routeMint={mint}
+     selected={perpsSelected}
+     query={query}
+     onSelect={openPerp}
+    />:mint?<div className="real-coin-shell">
 
     {row&&<button className="secondary real-save"
      aria-label="Toggle watchlist"
@@ -224,6 +308,12 @@ function Dashboard({accountId}:{
     <RealCoinPage
      row={tradeRow||row}
      paper={paper}
+     perps={perps}
+     book={coinBook}
+     onBookChange={setCoinBook}
+     onTradePerps={()=>{
+      if(row)openPerp(row)
+     }}
      onBack={()=>navigate(page)}/>
 
    </div>:<>
@@ -248,9 +338,11 @@ function Dashboard({accountId}:{
     {page==='Portfolio'&&
      <RealPortfolio
       paper={paper}
+      perps={perps}
       market={tracked}
       known={known}
       onOpen={openCoin}
+      onOpenPerp={openPerp}
       onBack={()=>navigate('Trending')}/>}
 
     {page==='Watchlist'&&
@@ -291,8 +383,10 @@ function Dashboard({accountId}:{
   <footer>
    <span className="green">● {market.status}</span>
 
-   <span>Paper SOL · Virtual funds</span>
+   <span>SOL · Perps · Virtual funds</span>
   </footer>
+
+  <TradeToastHost/>
 
  </div>
 }

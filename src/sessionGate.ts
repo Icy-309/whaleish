@@ -48,5 +48,6 @@ export function saveLastRoute(route:string){
 export function routePageKey(base:string){
  const b=base.toLowerCase()
  if(b==='desk'||b==='home')return'trending'
+ if(b==='futures')return'perps'
  return b
 }

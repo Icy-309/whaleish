@@ -6,30 +6,35 @@ type Toast={
  text:string
 }
 
-let push:(toast:Omit<Toast,'id'>)=>void=()=>{}
+type ToastInput=Omit<Toast,'id'>
+const listeners=new Set<(toast:ToastInput)=>void>()
+
+function publish(toast:ToastInput){
+ for(const listen of listeners){
+  listen(toast)
+ }
+}
 
 export function showTradeToast(
  kind:'ok'|'err',
  text:string
 ){
- push({kind,text})
+ publish({kind,text})
 }
 
 export function TradeToastHost(){
  const [toasts,setToasts]=useState<Toast[]>([])
 
  useEffect(()=>{
-  push=toast=>{
+  function push(toast:ToastInput){
    const id=Date.now()+Math.random()
    setToasts(old=>[...old,{...toast,id}])
    window.setTimeout(()=>{
     setToasts(old=>old.filter(item=>item.id!==id))
    },2800)
   }
-
-  return ()=>{
-   push=()=>{}
-  }
+  listeners.add(push)
+  return ()=>{listeners.delete(push)}
  },[])
 
  if(!toasts.length)return null

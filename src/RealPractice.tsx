@@ -52,7 +52,7 @@ const ERROR_TEXT:Record<TradeError,string>={
  'stale-quote':'Quote is stale. Wait for a fresh price',
  'no-pool':'No verified pool for this token',
  'invalid-amount':'Enter a valid amount',
- 'insufficient-cash':'Not enough paper SOL',
+ 'insufficient-cash':'Not enough SOL',
  'insufficient-tokens':'Not enough tokens to sell'
 }
 
@@ -254,6 +254,7 @@ export default function RealPractice({paper,symbol}:{
 }){
  const [side,setSide]=useState<'BUY'|'SELL'>('BUY')
  const [amount,setAmount]=useState('')
+ const [receipt,setReceipt]=useState<FillOk|null>(null)
 
  const available=side==='BUY'
   ?paper.ledger.cash:paper.quantity
@@ -297,8 +298,39 @@ export default function RealPractice({paper,symbol}:{
   value===null?'Unavailable':
    (value>0?'+':'')+value.toFixed(5)+' SOL'
 
+ if(receipt){
+  const got=receipt.side==='BUY'
+   ?receipt.qty.toLocaleString('en-US',{maximumFractionDigits:5})+' '+symbol
+   :receipt.sol.toFixed(5)+' SOL'
+  return <section className="panel coin-practice spot-fill-receipt">
+   <h2>Fill</h2>
+   <div className="spot-fill-head">
+    <small>{receipt.side}</small>
+    <strong className={receipt.side==='BUY'?'green':'negative'}>
+     {receipt.side} {symbol}
+    </strong>
+   </div>
+   <div className="token-preview">
+    <small>Received</small>
+    <strong>{got}</strong>
+   </div>
+   <div className="position-pnl-detail">
+    <span>Fee</span>
+    <b>{receipt.fee.toFixed(5)} SOL</b>
+   </div>
+   <div className="position-pnl-detail">
+    <span>Cash after</span>
+    <b>{receipt.cashAfter.toFixed(5)} SOL</b>
+   </div>
+   <button type="button" className="blue"
+    onClick={()=>setReceipt(null)}>
+    Close
+   </button>
+  </section>
+ }
+
  return <section className="panel coin-practice">
-  <h2>Paper portfolio</h2>
+  <h2>Trade</h2>
 
   <div className="practice-controls">
 
@@ -349,15 +381,17 @@ export default function RealPractice({paper,symbol}:{
     className={side==='BUY'?'paper-buy':'paper-sell'}
     disabled={!valid}
     onClick={()=>{
-     paper.execute(side,n,symbol)
+     const result=paper.execute(side,n,symbol)
+     if(!result.ok)return
      setAmount('')
+     setReceipt(result)
     }}>
     {side}
    </button>
 
    
  <div className="position-pnl-box">
-  <small>Open P&L · Paper SOL</small>
+  <small>Open P&L · SOL</small>
   <strong className={
    openPnl===null?'muted':
    openPnl>0?'green':
